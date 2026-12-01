@@ -790,7 +790,7 @@ function navIdleReset() {
      · sello de build en la card Informacion, al lado de la version
      · v175Diag() : mide el menu y dice si quedan opciones tapadas
    ═══════════════════════════════════════════════════════════════════════ */
-window.E5M_HTML_BUILD = '1.8.311';
+window.E5M_HTML_BUILD = '1.8.312';
 /* v1.8.210 (pedido José 07-09: "¿dónde está el botón para mostrar el devtools?"): el boton se
    inyectaba buscando en el DOM un nodo cuyo texto fuera exactamente la version — si ese nodo no
    aparecia (html desparejo, re-render de Configuracion) no habia boton ni forma de abrir la consola.
@@ -48123,6 +48123,56 @@ document.addEventListener('click', function(ev){
   try { console.log('%c[EP Desktop v1.8.231] hectáreas por campaña: una parcela se puede partir entre cultivos · modal de campaña con tarjetas', 'color:#3fb950;font-weight:bold'); } catch (e) {}
 })();
 /*__V230_AGRO_END__*/
+/* v1.8.312 — HECTÁREAS APLICADAS (pedido Chaco Lejos 30-nov): labor hecha en una PARTE del lote. El total de cada insumo
+   es dosis × ha aplicadas (antes × ha del lote), la labor guarda ha = aplicadas y ha_lote, y el costo se muestra diluido
+   en las ha del lote. Solo con un lote elegido. Mismo criterio que EP Agro 1.8.19. */
+(function () {
+  if (typeof AGW === 'undefined' || typeof agwLeerInsumos !== 'function') return;
+  function E(id) { return document.getElementById(id); }
+  function f(n, d) { return (typeof fmtA === 'function') ? fmtA(n, d) : String(n); }
+  var _prevHa = null;
+  function loteUno() { return (AGW.lotes || []).length === 1 ? String(AGW.lotes[0]) : null; }
+  function haLote() { try { return (_prevHa || agwLotesHa)() || 0; } catch (e) { return 0; } }
+  function haT() { var k = loteUno(); if (!k || AGW.haTrabLote !== k) return 0; var v = Number(AGW.haTrab) || 0, L = haLote(); return (v > 0 && Math.abs(v - L) > 0.005) ? v : 0; }
+  agwLeerInsumos = (function (base) { return function (haFija) {
+    var t = haT(); if (!t) return base.apply(this, arguments);
+    var prev = agwLotesHa; _prevHa = prev; agwLotesHa = function () { return t; };
+    try { return base.call(this, t); } finally { agwLotesHa = prev; _prevHa = null; }
+  }; })(agwLeerInsumos);
+  window.agwLeerInsumos = agwLeerInsumos;
+  agwBuildLabor = (function (base) { return function () {
+    var l = base.apply(this, arguments), t = haT();
+    if (l && t) { l.ha_lote = haLote(); l.ha = t; }
+    return l;
+  }; })(agwBuildLabor);
+  window.agwHaTrabSet = function (v) {
+    v = Math.round((parseFloat(v) || 0) * 100) / 100; AGW.haTrab = v; AGW.haTrabLote = loteUno();
+    try { agwRecalcAll(); } catch (e) {} pintar();
+  };
+  function pintar() {
+    var wrap = E('agw-insumos-wrap'); if (!wrap) return;
+    var box = E('agw-hatrab-box'), L = haLote();
+    if (!loteUno() || !(L > 0)) { if (box) box.remove(); return; }
+    if (!box) {
+      box = document.createElement('div'); box.id = 'agw-hatrab-box';
+      box.style.cssText = 'display:flex;align-items:center;gap:14px;border:1px solid var(--bor);border-radius:10px;padding:10px 14px;margin-bottom:12px;background:rgba(255,255,255,.02)';
+      box.innerHTML = '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px">Hectáreas aplicadas</div><div id="agw-hatrab-sub" style="font-size:11.5px;color:var(--muted);margin-top:2px"></div></div>' +
+        '<input class="form-input" id="agw-hatrab" type="number" min="0" step="0.1" style="width:110px;text-align:right" oninput="agwHaTrabSet(this.value)"><span style="font-size:12px;color:var(--muted)">ha</span>';
+      wrap.insertBefore(box, wrap.firstChild);
+    }
+    var t = haT(), inp = E('agw-hatrab'); if (inp && document.activeElement !== inp) inp.value = t || L;
+    var sub = E('agw-hatrab-sub'); if (sub) sub.innerHTML = t ? '<b style="color:var(--amber2,#e3b341)">Parte del lote</b> — el lote tiene ' + f(L, 1) + ' ha. Los totales se calculan por ' + f(t, 1) + ' ha.' : 'Todo el lote (' + f(L, 1) + ' ha). Si se aplicó solo en una parte, cambiá el número.';
+  }
+  agwRender = (function (base) { return function () { base.apply(this, arguments); try { if (AGW.steps[AGW.idx] === 'insumos') { pintar(); agwRecalcAll(); } } catch (e) {} }; })(agwRender);
+  agwSummary = (function (base) { return function () {
+    base.apply(this, arguments);
+    try { var t = haT(); if (!t) return; var host = E('agw-summary'), L = haLote(); if (!host || !(L > 0)) return;
+      var c = laborCosto(agwBuildLabor(agwLeerInsumos()));
+      host.insertAdjacentHTML('beforeend', '<div style="margin-top:6px;font-size:12px;color:var(--muted)">Aplicado en <b>' + f(t, 1) + ' de ' + f(L, 1) + ' ha</b> del lote · diluido en el lote: <b>Bs ' + f(c.total / L) + ' /ha</b></div>');
+    } catch (e) {}
+  }; })(agwSummary);
+  window.agwSummary = agwSummary; window.agwRender = agwRender; window.agwBuildLabor = agwBuildLabor;
+})();
 })();
 </script>
 
@@ -64751,6 +64801,68 @@ window.__TC_CFG = { app: "desktop", api: function () { return (typeof getApiUrl 
   try { new MutationObserver(function () { if (_pend) return; _pend = true; requestAnimationFrame(function () { _pend = false; botones(); }); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   setTimeout(botones, 1500);
   try { console.log('%c[EP Desktop v1.8.305] 🛒 compra de insumo agro con fecha/TC propios + costo promedio ponderado · kill: __ING305_OFF', 'color:#3fb950'); } catch (e) {}
+})();
+</script>
+
+<script id="stock-agro-export-v18312">
+/* v1.8.312 — Stock Agro: 🖨 Imprimir / PDF y ⬇ Excel (CSV) del inventario (pedido Chaco Lejos 30-nov).
+   + acceso «Lluvias» dentro del menú Agricultura (abre la Pluviometría que ya existía en Operación Secundaria). */
+(function () {
+  function E(id) { return document.getElementById(id); }
+  function n(v) { v = Number(v); return isFinite(v) ? v : 0; }
+  function f(v, d) { return n(v).toLocaleString('es-BO', { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
+  function h(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function fd(x) { x = String(x || '').slice(0, 10).split('-'); return x.length === 3 ? x[2] + '/' + x[1] + '/' + x[0] : ''; }
+  function filas() {
+    return ((typeof db !== 'undefined' && db ? db : (window.db || {})).agro_insumos || []).filter(function (i) { return i && !i.anulado && !i.deleted && !/^S/.test(String(i.id)); })
+      .map(function (i) { var st = n(i.stock), c = n(i.costo); return { cat: String(i.categoria || 'Sin categoría'), nom: String(i.nombre || ''), pa: String(i.principio_activo || ''), un: String(i.unidad || ''), st: st, c: c, usd: i.costo_usd != null ? n(i.costo_usd) : null, val: st * c, fc: i.ultima_compra || i.fecha_compra || '', com: String(i.comentario || ''), nc: (i.ingresos || []).filter(function (g) { return g && !g.anulado; }).length }; })
+      .sort(function (a, b) { return a.cat.localeCompare(b.cat) || a.nom.localeCompare(b.nom); });
+  }
+  function empresa() { try { return (JSON.parse(localStorage.getItem('e5m_branding') || '{}').name) || ((typeof db !== 'undefined' && db ? db : {}).estancia_params || {}).nombre || (document.querySelector('.sb-brand-name,.brand-name,#brand-name') || {}).textContent || 'EstanciaPro'; } catch (e) { return 'EstanciaPro'; } }
+  window.stkAgroImprimir = function () {
+    var R = filas(); if (!R.length) { try { toast('No hay insumos para exportar', 'error'); } catch (e) {} return; }
+    var tot = 0, cats = {}, orden = []; R.forEach(function (r) { tot += r.val; if (!cats[r.cat]) { cats[r.cat] = []; orden.push(r.cat); } cats[r.cat].push(r); });
+    var hoy = new Date(), fecha = ('0' + hoy.getDate()).slice(-2) + '/' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '/' + hoy.getFullYear();
+    var body = orden.map(function (c) { var sub = 0; cats[c].forEach(function (r) { sub += r.val; });
+      return '<tr class="g"><td colspan="6">' + h(c) + ' · ' + cats[c].length + ' ítem' + (cats[c].length === 1 ? '' : 's') + '</td><td class="n">Bs ' + f(sub, 0) + '</td><td></td></tr>' +
+        cats[c].map(function (r) { return '<tr><td><b>' + h(r.nom) + '</b>' + (r.pa ? '<div class="m">' + h(r.pa) + '</div>' : '') + '</td><td>' + h(r.un) + '</td><td class="n' + (r.st < 0 ? ' neg' : '') + '">' + f(r.st, 1) + '</td><td class="n">' + f(r.c) + '</td><td class="n">' + (r.usd != null ? f(r.usd) : '—') + '</td><td>' + fd(r.fc) + (r.nc ? '<div class="m">' + r.nc + ' compra' + (r.nc === 1 ? '' : 's') + '</div>' : '') + '</td><td class="n">' + f(r.val, 0) + '</td><td class="m">' + h(r.com) + '</td></tr>'; }).join(''); }).join('');
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>Inventario de insumos agrícolas</title><style>' +
+      '@page{size:A4 landscape;margin:12mm}body{font-family:Arial,Helvetica,sans-serif;font-size:10.5px;color:#111;margin:0}h1{font-size:17px;margin:0 0 2px}.sub{color:#555;margin-bottom:10px}' +
+      'table{width:100%;border-collapse:collapse}th{text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#444;border-bottom:1.5px solid #222;padding:5px 6px}' +
+      'td{padding:5px 6px;border-bottom:1px solid #ddd;vertical-align:top}tr:nth-child(even) td{background:#f7f7f5}.n{text-align:right;white-space:nowrap}th.n{text-align:right}.m{color:#666;font-size:9.5px}.neg{color:#b00020}' +
+      'tr.g td{background:#e9efe6!important;font-weight:700;border-bottom:1px solid #9bb08f}tfoot td{font-weight:700;border-top:1.5px solid #222;border-bottom:0;font-size:12px}thead{display:table-header-group}tr{page-break-inside:avoid}' +
+      '</style></head><body><h1>Inventario de insumos agrícolas</h1><div class="sub">' + h(empresa()) + ' · al ' + fecha + ' · ' + R.length + ' insumos · valor total Bs ' + f(tot, 0) + '</div>' +
+      '<table><thead><tr><th>Insumo</th><th>Unidad</th><th class="n">Stock</th><th class="n">Costo Bs/u</th><th class="n">Costo $us/u</th><th>Última compra</th><th class="n">Valor Bs</th><th>Comentario</th></tr></thead><tbody>' + body +
+      '</tbody><tfoot><tr><td colspan="6">Total inventario</td><td class="n">Bs ' + f(tot, 0) + '</td><td></td></tr></tfoot></table></body></html>';
+    window.__stkAgroHtml = html;
+    if (typeof e5mImprimirHtml === 'function') e5mImprimirHtml(html);
+  };
+  window.stkAgroCsv = function () {
+    var R = filas(); if (!R.length) { try { toast('No hay insumos para exportar', 'error'); } catch (e) {} return; }
+    var q = function (v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }, d = function (v, k) { return n(v).toFixed(k == null ? 2 : k).replace('.', ','); };
+    var L = [['Categoría', 'Insumo', 'Principio activo', 'Unidad', 'Stock', 'Costo Bs/u', 'Costo $us/u', 'Valor Bs', 'Última compra', 'Compras registradas', 'Comentario'].join(';')];
+    R.forEach(function (r) { L.push([q(r.cat), q(r.nom), q(r.pa), q(r.un), d(r.st), d(r.c, 4), r.usd != null ? d(r.usd, 4) : '', d(r.val), fd(r.fc), r.nc, q(r.com)].join(';')); });
+    var hoy = new Date().toISOString().slice(0, 10), blob = new Blob(['﻿' + L.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'inventario-insumos-agro-' + hoy + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 800);
+    try { toast('⬇ Inventario exportado (' + R.length + ' insumos)', 'success'); } catch (e) {}
+  };
+  function botones() {
+    try {
+      var tb = document.querySelector('#ag-view-stockagro .toolbar');
+      if (tb && !E('stkexp-print')) {
+        var b = document.createElement('button'); b.id = 'stkexp-print'; b.className = 'btn btn-ghost'; b.textContent = '🖨 Imprimir / PDF'; b.onclick = window.stkAgroImprimir; tb.appendChild(b);
+        var c = document.createElement('button'); c.id = 'stkexp-csv'; c.className = 'btn btn-ghost'; c.textContent = '⬇ Excel'; c.onclick = window.stkAgroCsv; tb.appendChild(c);
+      }
+      var cred = document.querySelector('#nav-agro-btn [data-label="Casas Comerciales"]') || document.querySelector('#nav-agro-btn [data-label="Crédito"]');
+      if (cred && !document.querySelector('#nav-agro-btn [data-label="Lluvias"]')) {
+        var l = document.createElement('button'); l.className = 'nav-btn'; l.setAttribute('data-label', 'Lluvias');
+        l.innerHTML = '<span class="nav-icon">🌧</span><span class="nav-text">Lluvias</span>';
+        l.addEventListener('click', function () { try { showPage('lluvias', l); } catch (e) {} });
+        cred.insertAdjacentElement('afterend', l);
+      }
+    } catch (e) {}
+  }
+  setInterval(botones, 1500);
 })();
 </script>
 
