@@ -790,7 +790,10 @@ function navIdleReset() {
      · sello de build en la card Informacion, al lado de la version
      · v175Diag() : mide el menu y dice si quedan opciones tapadas
    ═══════════════════════════════════════════════════════════════════════ */
-window.E5M_HTML_BUILD = '1.8.312';
+window.E5M_HTML_BUILD = '1.8.313';
+/* v1.8.313 — opciones por estancia (tenant_flags del server, las prenden los gerentes para el cliente que pidió un cambio). Uso: if (e5mFlag('nombre')) { … } */
+try { window.E5M_FLAGS = JSON.parse(localStorage.getItem('e5m_flags') || '{}') || {}; } catch (e) { window.E5M_FLAGS = {}; }
+window.e5mFlag = function (n) { var v = (window.E5M_FLAGS || {})[n]; return v === true || (v && typeof v === 'object' && v.on === true) || v === 'on'; };
 /* v1.8.210 (pedido José 07-09: "¿dónde está el botón para mostrar el devtools?"): el boton se
    inyectaba buscando en el DOM un nodo cuyo texto fuera exactamente la version — si ese nodo no
    aparecia (html desparejo, re-render de Configuracion) no habia boton ni forma de abrir la consola.
@@ -8027,6 +8030,7 @@ function pullFromRailwayDesktop(thenPush) {
       try { if (remote && remote._versions) localStorage.setItem('e5m_table_versions', JSON.stringify(remote._versions)); } catch(eV){} // v1.8.115 SYNC V2
       try { if (window.e5mMapasDesdePull) window.e5mMapasDesdePull(remote); } catch (eMp) {} /* v1.8.216: mapas del servidor */
       try { if (remote && Array.isArray(remote.menu_hidden) && window.e5mMenuDesdePull) window.e5mMenuDesdePull(remote.menu_hidden); } catch (eMn) {} /* v1.8.291: menú del Escritorio por cliente (superadmin) */
+      try { if (remote && remote.tenant_flags && typeof remote.tenant_flags === 'object' && !Array.isArray(remote.tenant_flags)) { window.E5M_FLAGS = remote.tenant_flags; localStorage.setItem('e5m_flags', JSON.stringify(remote.tenant_flags)); } } catch (eFl) {} /* v1.8.313: opciones activadas solo para esta estancia (gerentes) */
       try { if (remote && typeof remote.puede_anular === 'boolean' && window.e5mPuedeAnularDesdePull) window.e5mPuedeAnularDesdePull(remote.puede_anular); } catch (ePA) {} /* v1.8.293 */
       try { if (window.e5mTxDesdePull) window.e5mTxDesdePull(remote); } catch (eTx) {} /* v1.8.299: transacciones del server y pagos de crédito */
       try { if (remote && remote.tc_bcb && remote.tc_bcb.valor) { localStorage.setItem('e5m_tc_bcb', JSON.stringify(remote.tc_bcb)); if (typeof window.tcBcbRender === 'function') window.tcBcbRender(); } } catch(eTc){} /* v1.8.151: TC oficial BCB servido por server v4.42 */
