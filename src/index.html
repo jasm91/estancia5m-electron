@@ -790,7 +790,7 @@ function navIdleReset() {
      · sello de build en la card Informacion, al lado de la version
      · v175Diag() : mide el menu y dice si quedan opciones tapadas
    ═══════════════════════════════════════════════════════════════════════ */
-window.E5M_HTML_BUILD = '1.8.313';
+window.E5M_HTML_BUILD = '1.8.314';
 /* v1.8.313 — opciones por estancia (tenant_flags del server, las prenden los gerentes para el cliente que pidió un cambio). Uso: if (e5mFlag('nombre')) { … } */
 try { window.E5M_FLAGS = JSON.parse(localStorage.getItem('e5m_flags') || '{}') || {}; } catch (e) { window.E5M_FLAGS = {}; }
 window.e5mFlag = function (n) { var v = (window.E5M_FLAGS || {})[n]; return v === true || (v && typeof v === 'object' && v.on === true) || v === 'on'; };
@@ -45008,7 +45008,7 @@ if (document.readyState !== 'loading') rInit(); else document.addEventListener('
     fumigada:            { agro: [C.HERB, C.FUNG, C.INSE, C.COAD, C.FERT], general: [] },
     fertilizacion:       { agro: [C.FERT, C.BACT],                          general: [] },
     tratamiento_semilla: { agro: [C.TSEM, C.BACT],                          general: [] },
-    siembra:             { agro: [C.SEMI, C.BACT, C.FERT],                  general: ['aceite', 'repuesto'] },
+    siembra:             { agro: [C.SEMI, C.TSEM, C.BACT, C.FERT],          general: ['aceite', 'repuesto'] }, /* v1.8.314: + tratamiento de semilla (Chaco Lejos) */
     maquinaria:          { agro: [],                                        general: [] },   /* registra trabajo, no consume */
     mantenimiento:       { agro: [],                                        general: ['aceite', 'repuesto', 'herramienta', 'otros'] },
     otra:                { agro: '*',                                       general: [] }
@@ -64867,6 +64867,30 @@ window.__TC_CFG = { app: "desktop", api: function () { return (typeof getApiUrl 
     } catch (e) {}
   }
   setInterval(botones, 1500);
+})();
+</script>
+
+<script id="implemento-otro-v18314">
+/* v1.8.314 — implemento escrito a mano (pedido Chaco Lejos 05-12: «dejale el campo para que especifique lo que quiera»).
+   En el asistente de labores, «✏️ Otro (escribir)…» en Implemento abre un campo libre; se guarda como texto, sin id. */
+(function () {
+  function E(id) { return document.getElementById(id); }
+  function asegurar() {
+    var sel = E('agw-implemento'); if (!sel) return;
+    if (![].some.call(sel.options, function (o) { return o.value === '__otro__'; })) { var o = document.createElement('option'); o.value = '__otro__'; o.textContent = '✏️ Otro (escribir)…'; sel.appendChild(o); }
+    var inp = E('agw-implemento-otro');
+    if (!inp) { inp = document.createElement('input'); inp.id = 'agw-implemento-otro'; inp.className = 'form-input'; inp.placeholder = '¿Qué implemento? Escribí lo que quieras'; inp.style.marginTop = '6px'; inp.style.display = 'none'; sel.insertAdjacentElement('afterend', inp); }
+    inp.style.display = sel.value === '__otro__' ? '' : 'none';
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'agw-implemento') { asegurar(); if (e.target.value === '__otro__') { var i = E('agw-implemento-otro'); if (i) i.focus(); } } }, true);
+  document.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'agw-implemento') asegurar(); }, true);
+  if (typeof agwRender === 'function') agwRender = (function (base) { return function () { var r = base.apply(this, arguments); try { asegurar(); } catch (e) {} return r; }; })(agwRender), window.agwRender = agwRender;
+  if (typeof agwBuildLabor === 'function') agwBuildLabor = (function (base) { return function () {
+    var sel = E('agw-implemento'), otro = sel && sel.value === '__otro__';
+    var d = base.apply(this, arguments);
+    if (d && otro) { d.implemento = String((E('agw-implemento-otro') || {}).value || '').trim(); d.implemento_id = null; }
+    return d;
+  }; })(agwBuildLabor), window.agwBuildLabor = agwBuildLabor;
 })();
 </script>
 
