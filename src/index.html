@@ -64436,6 +64436,7 @@ window.__TC_CFG = { app: "desktop", api: function () { return (typeof getApiUrl 
     }
     if (x.an) { var A = x.an, Rv = A.revertido || {}; h += '<div style="margin-top:6px;color:var(--red)">Anulado por <b>' + esc(A.by || '') + '</b> el ' + esc(String(A.at || '').slice(0, 16).replace('T', ' ')) + ' · motivo: ' + esc(A.motivo || '') + '</div>' + (Rv.resumen && Rv.resumen.length ? '<div>Revertido: ' + Rv.resumen.map(esc).join(' · ') + '</div>' : '') + (A.por_tx ? '<div>(anulado junto con su transacción)</div>' : ''); }
     var d = BYKEY[x.k], acts = '';
+    if (!x.an && x.k === 'agro_labores' && !x.tx) acts += '<button class="btn btn-sm" onclick="event.stopPropagation();e5mTxNotas(' + x._i + ')">✏️ Editar notas</button>'; /* v1.8.315 */
     if (!x.an && puedeAnular(x)) acts += '<button class="btn btn-sm" style="border-color:var(--red);color:var(--red)" onclick="event.stopPropagation();e5mTxAnular(' + x._i + ')">⊘ Anular</button>';
     if (d && d[5]) acts += '<button class="go" onclick="event.stopPropagation();showPage(\'' + d[5][0] + '\',document.querySelector(\'.nav-btn[data-label=&quot;' + d[5][1] + '&quot;]\'))">ver en ' + esc(d[5][1]) + ' ›</button>';
     return '<div class="tx-x">' + h + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
@@ -64447,6 +64448,22 @@ window.__TC_CFG = { app: "desktop", api: function () { return (typeof getApiUrl 
     if (m.fn) return typeof window[m.fn] === 'function';
     return true;
   }
+  /* v1.8.315: corregir solo las NOTAS de una labor agrícola (no toca stock, costos ni diésel) */
+  window.e5mTxNotas = function (i) {
+    var host = document.getElementById('tx-list'); var V = host && host._V; var x = V && V[i]; if (!x || !x.r) return;
+    var m = document.getElementById('txn-modal');
+    if (!m) { m = document.createElement('div'); m.id = 'txn-modal'; m.className = 'txa-modal'; m.innerHTML = '<div class="txa-box"><h3>✏️ Notas de la labor</h3><div class="s" id="txn-s"></div><textarea id="txn-txt" placeholder="Ej.: aplicación de barbecho"></textarea><div class="s" style="margin-top:6px">Solo cambia las notas. Stock, costos y diésel quedan igual.</div><div class="acts"><button class="btn" onclick="document.getElementById(\'txn-modal\').classList.remove(\'on\')">Cancelar</button><button class="btn btn-primary" id="txn-ok">Guardar notas</button></div></div>'; document.body.appendChild(m); m.addEventListener('click', function (e) { if (e.target === m) m.classList.remove('on'); }); }
+    document.getElementById('txn-s').textContent = (x.f || '') + ' · ' + (x.d || '');
+    var ta = document.getElementById('txn-txt'); ta.value = x.r.notas || x.r.obs || '';
+    document.getElementById('txn-ok').onclick = function () {
+      var rec = (db.agro_labores || []).find(function (r) { return r && String(r.id) === String(x.r.id); }) || x.r;
+      rec.notas = ta.value.trim(); rec.updated_at = new Date().toISOString();
+      try { if (typeof window.agSaveDB === 'function') window.agSaveDB(); else if (typeof saveDB === 'function') saveDB(); } catch (e) {}
+      m.classList.remove('on'); if (typeof toast === 'function') toast('Notas guardadas', 'success');
+      try { render(); } catch (e2) {}
+    };
+    m.classList.add('on'); setTimeout(function () { ta.focus(); }, 50);
+  };
   window.e5mTxAbrir = function (row) {
     var host = document.getElementById('tx-list'); var V = host && host._V; if (!V) return;
     var i = +row.getAttribute('data-i'), x = V[i]; if (!x) return;
