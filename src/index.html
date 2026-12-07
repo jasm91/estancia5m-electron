@@ -44547,6 +44547,7 @@ function renderReproInteligencia() {
           <div class="agw-tile" data-tipo="fertilizacion" onclick="agwSetTipo('fertilizacion')">🧪<br>Fertilización</div>
           <div class="agw-tile" data-tipo="fumigada" onclick="agwSetTipo('fumigada')">🧴<br>Fumigación</div>
           <div class="agw-tile" data-tipo="cosecha" onclick="agwSetTipo('cosecha')">🌾<br>Cosecha</div>
+          <div class="agw-tile" data-tipo="maquinaria" onclick="agwSetTipo('maquinaria')">🚜<br>Rastra / laboreo</div>
           <div class="agw-tile" data-tipo="otra" onclick="agwSetTipo('otra')">🔧<br>Otra</div>
         </div>
         <div class="frow" style="margin-top:12px">
@@ -65036,6 +65037,16 @@ window.__TC_CFG = { app: "desktop", api: function () { return (typeof getApiUrl 
     } catch (e) {}
     return r;
   };
+})();
+</script>
+<script id="labor-laboreo-v18317">
+/* v1.8.317 — tipo «Rastra / laboreo» en el registro de labores (pedido Chaco Lejos 7-dic). Se guarda como tipo 'maquinaria'
+   (igual que EP Agro, que ya registra romplow/rastra como Maquinaria) con nombre visible «Rastra / laboreo». */
+(function () {
+  var W = window; if (typeof W.agwBuildLabor !== 'function') return;
+  var base = W.agwBuildLabor;
+  var nuevo = function () { var l = base.apply(this, arguments); try { if (l && l.tipo === 'maquinaria' && !l.nombre) l.nombre = 'Rastra / laboreo' + (l.implemento ? ' · ' + l.implemento : ''); } catch (e) {} return l; };
+  W.agwBuildLabor = nuevo; try { agwBuildLabor = nuevo; } catch (e) {}
 })();
 </script>
 </body>
