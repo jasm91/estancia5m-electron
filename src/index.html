@@ -790,7 +790,7 @@ function navIdleReset() {
      · sello de build en la card Informacion, al lado de la version
      · v175Diag() : mide el menu y dice si quedan opciones tapadas
    ═══════════════════════════════════════════════════════════════════════ */
-window.E5M_HTML_BUILD = '1.8.314';
+window.E5M_HTML_BUILD = '1.8.315';
 /* v1.8.313 — opciones por estancia (tenant_flags del server, las prenden los gerentes para el cliente que pidió un cambio). Uso: if (e5mFlag('nombre')) { … } */
 try { window.E5M_FLAGS = JSON.parse(localStorage.getItem('e5m_flags') || '{}') || {}; } catch (e) { window.E5M_FLAGS = {}; }
 window.e5mFlag = function (n) { var v = (window.E5M_FLAGS || {})[n]; return v === true || (v && typeof v === 'object' && v.on === true) || v === 'on'; };
@@ -47673,16 +47673,19 @@ document.addEventListener('click', function(ev){
   /* ── ①④ catálogo del paso de insumos ────────────────────────────────── */
   function opcionesPara() {
     var d = agGetDBPlus();
-    var lista = AGW.verTodo ? d.insumos : AGC.filtrar(AGW.tipo, d.insumos, false);
+    /* v1.8.315: SIEMPRE todo el stock — lo de esta labor primero, el resto en «Otros del stock» */
+    var rel = {}, filtrar = !AGW.verTodo && !W.__AGCAT_OFF && AGC.permitidos(AGW.tipo);
+    (filtrar ? AGC.filtrar(AGW.tipo, d.insumos, false) : d.insumos).forEach(function (p) { rel[String(p.id)] = 1; });
+    var lista = d.insumos;
     var by = {}, orden = [];
     lista.forEach(function (p) {
-      var k = AGC.clasificar(p);
-      var key = k.origen === 'agro' ? ('a:' + (k.clave || 'Sin categoría')) : ('g:' + k.clave);
-      var label = k.origen === 'agro' ? (k.clave || 'Sin categoría') : ((ETIQ[k.clave] || k.clave || 'Stock general') + ' · stock general');
-      if (!by[key]) { by[key] = { label: label, general: k.origen !== 'agro', items: [] }; orden.push(key); }
+      var k = AGC.clasificar(p), otro = !rel[String(p.id)];
+      var key = (otro ? 'o:' : '') + (k.origen === 'agro' ? ('a:' + (k.clave || 'Sin categoría')) : ('g:' + k.clave));
+      var label = (otro ? 'Otros del stock · ' : '') + (k.origen === 'agro' ? (k.clave || 'Sin categoría') : ((ETIQ[k.clave] || k.clave || 'Stock general') + ' · stock general'));
+      if (!by[key]) { by[key] = { label: label, general: k.origen !== 'agro', otro: otro, items: [] }; orden.push(key); }
       by[key].items.push(p);
     });
-    orden.sort(function (a, b) { return (by[a].general ? 1 : 0) - (by[b].general ? 1 : 0); });
+    orden.sort(function (a, b) { return ((by[a].otro ? 2 : 0) + (by[a].general ? 1 : 0)) - ((by[b].otro ? 2 : 0) + (by[b].general ? 1 : 0)); });
     return { by: by, orden: orden, n: lista.length };
   }
   function opcionTxt(x) {
@@ -47730,6 +47733,7 @@ document.addEventListener('click', function(ev){
   };
   function escapePintar() {
     var wrap = E('agw-insumos-wrap'); if (!wrap || W.__AGCAT_OFF || !AGC.permitidos(AGW.tipo)) return;
+    { var _b0 = E('agw-vertodo'); if (_b0) _b0.remove(); return; } /* v1.8.315: ya no hace falta el botón; la lista trae todo el stock */
     var b = E('agw-vertodo');
     if (!b) {
       b = document.createElement('button'); b.id = 'agw-vertodo'; b.type = 'button'; b.className = 'btn btn-ghost btn-sm';
@@ -64894,5 +64898,78 @@ window.__TC_CFG = { app: "desktop", api: function () { return (typeof getApiUrl 
 })();
 </script>
 
+<script id="servext-multilote-v18315">
+/* v1.8.315 — Servicio externo: asignar a VARIOS lotes de la campaña (ej. lote 1, 2 y 28).
+   Se guarda una cuota por lote, repartida por hectáreas (mismo modelo de v1.8.217). */
+(function () {
+  var W = window;
+  function el(id) { return document.getElementById(id); }
+  function hoy() { return W.agHoy ? W.agHoy() : new Date().toISOString().slice(0, 10); }
+  function lotesCamp() {
+    var d = W.agGetDB(), c = W.agById(d.campanas, (el('agsxa-campana') || {}).value);
+    return c ? W.agCampParcelas(d, c) : [];
+  }
+  function marcados() { return Array.prototype.slice.call(document.querySelectorAll('#agsxa-lotes-chk input[type=checkbox]:checked')).map(function (x) { return x.value; }); }
+  function reparto(monto, ids) {
+    var ps = lotesCamp().filter(function (p) { return ids.indexOf(String(p.id)) >= 0; });
+    var tot = ps.reduce(function (a, p) { return a + (Number(p.ha) || 0); }, 0), acc = 0;
+    return ps.map(function (p, i) {
+      var m = i === ps.length - 1 ? Math.round((monto - acc) * 100) / 100 : Math.round(monto * (tot > 0 ? (Number(p.ha) || 0) / tot : 1 / ps.length) * 100) / 100;
+      acc += m; return { p: p, monto: m };
+    });
+  }
+  function pintarReparto() {
+    var box = el('agsxa-reparto'); if (!box) return;
+    var ids = marcados(), m = parseFloat((el('agsxa-monto') || {}).value) || 0;
+    if (!ids.length) { box.innerHTML = 'Sin marcar ninguno = toda la campaña (se prorratea por ha entre todos sus lotes).'; return; }
+    box.innerHTML = (ids.length === 1 ? 'Todo a este lote.' : 'Se reparte por hectáreas: ') +
+      (ids.length > 1 && m > 0 ? reparto(m, ids).map(function (r) { return '<b>' + W.escA(r.p.code) + '</b> Bs ' + W.fmtA(r.monto) ; }).join(' · ') : '');
+  }
+  var baseFill = W.agmLoteFill;
+  W.agmLoteFill = function (selCampId, selLoteId, opcional) {
+    baseFill.apply(this, arguments);
+    if (selLoteId !== 'agsxa-lote') return;
+    var sel = el('agsxa-lote'), wrap = el('agsxa-lote-wrap'); if (!sel || !wrap) return;
+    var box = el('agsxa-lotes-chk');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'agsxa-lotes-chk';
+      box.style.cssText = 'max-height:190px;overflow-y:auto;border:1px solid var(--border,#d0d7de);border-radius:8px;padding:2px 0';
+      var rep = document.createElement('div'); rep.id = 'agsxa-reparto'; rep.style.cssText = 'font-size:12px;color:var(--muted);margin-top:6px';
+      sel.parentNode.insertBefore(box, sel.nextSibling); box.parentNode.insertBefore(rep, box.nextSibling);
+      var lbl = wrap.querySelector('label'); if (lbl) lbl.textContent = 'Lotes (marcá uno o varios)';
+      var mi = el('agsxa-monto'); if (mi) mi.addEventListener('input', pintarReparto);
+    }
+    sel.style.display = 'none';
+    var opts = Array.prototype.slice.call(sel.options).filter(function (o) { return o.value !== ''; });
+    box.innerHTML = opts.map(function (o, i) {
+      return '<label style="display:flex;gap:8px;align-items:center;padding:6px 10px;cursor:pointer;font-size:13px;' + (i % 2 ? 'background:rgba(127,127,127,.06)' : '') + '">' +
+        '<input type="checkbox" value="' + W.escA(o.value) + '"> <span>' + W.escA(o.textContent) + '</span></label>';
+    }).join('');
+    box.querySelectorAll('input').forEach(function (x) { x.addEventListener('change', pintarReparto); });
+    pintarReparto();
+  };
+  var baseAsig = W.agmAsignar;
+  W.agmAsignar = function () {
+    var wrap = el('agsxa-lote-wrap'), sel = el('agsxa-lote');
+    var ids = (wrap && wrap.style.display !== 'none') ? marcados() : [];
+    if (ids.length <= 1) { if (sel && wrap && wrap.style.display !== 'none') sel.value = ids[0] || ''; return baseAsig.apply(this, arguments); }
+    var d = W.agGetDB(), s = W.agById(d.labores, el('agsxa-servid').value); if (!s) return;
+    var cid = el('agsxa-campana').value, monto = parseFloat(el('agsxa-monto').value);
+    if (!cid) { W.agToast('Elegí la campaña', 'error'); return; }
+    if (!(monto > 0)) { W.agToast('Monto inválido', 'error'); return; }
+    var pend = W.agmServPendiente(s);
+    if (monto > pend + 0.001) { W.agToast('Excede el pendiente (Bs ' + W.fmtA(pend) + ')', 'error'); return; }
+    if (!Array.isArray(s.asignaciones)) s.asignaciones = [];
+    var cnum = isNaN(Number(cid)) ? cid : Number(cid), rs = reparto(monto, ids);
+    rs.forEach(function (r) {
+      if (!(r.monto > 0)) return;
+      s.asignaciones.push({ campana_id: cnum, monto: r.monto, fecha: hoy(), parcela_id: isNaN(Number(r.p.id)) ? r.p.id : Number(r.p.id), parcela_codigo: r.p.code, reparto_ha: true });
+    });
+    s.updated_at = new Date().toISOString();
+    W.agSaveDB(); W.agCloseModal('ag-modal-servasig'); W.agRenderAll();
+    W.agToast('Bs ' + W.fmtA(monto) + ' repartidos por ha: ' + rs.map(function (r) { return r.p.code + ' Bs ' + W.fmtA(r.monto); }).join(' · ') + ' — pendiente Bs ' + W.fmtA(W.agmServPendiente(s)), 'success');
+  };
+})();
+</script>
 </body>
 </html>
