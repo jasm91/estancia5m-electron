@@ -790,7 +790,7 @@ function navIdleReset() {
      · sello de build en la card Informacion, al lado de la version
      · v175Diag() : mide el menu y dice si quedan opciones tapadas
    ═══════════════════════════════════════════════════════════════════════ */
-window.E5M_HTML_BUILD = '1.8.315';
+window.E5M_HTML_BUILD = '1.8.316';
 /* v1.8.313 — opciones por estancia (tenant_flags del server, las prenden los gerentes para el cliente que pidió un cambio). Uso: if (e5mFlag('nombre')) { … } */
 try { window.E5M_FLAGS = JSON.parse(localStorage.getItem('e5m_flags') || '{}') || {}; } catch (e) { window.E5M_FLAGS = {}; }
 window.e5mFlag = function (n) { var v = (window.E5M_FLAGS || {})[n]; return v === true || (v && typeof v === 'object' && v.on === true) || v === 'on'; };
@@ -55065,6 +55065,7 @@ try {
           if (l.estado === 'planificada') acts += '<button class="btn btn-primary btn-sm" onclick="v179Iniciar(\'' + l.id + '\')">▶ Iniciar</button> <button class="btn btn-ghost btn-sm" onclick="agEjecutarLabor(' + agIdq(l.id) + ')">✔ En un día</button> ';
           else if (l.estado === 'en_curso') acts += '<button class="btn btn-primary btn-sm" onclick="v179JornadaOpen(\'' + l.id + '\')">➕ Jornada</button> <button class="btn btn-ghost btn-sm" onclick="v179Cerrar(\'' + l.id + '\')">✔ Cerrar</button> ';
           else if (faltanCostos(l)) acts += '<button class="btn btn-ghost btn-sm" onclick="agEjecutarLabor(' + agIdq(l.id) + ')">⚠ costos</button> ';
+          acts += '<button class="btn btn-ghost btn-sm" title="Editar notas" onclick="e5mLaborNotas(' + agIdq(l.id) + ')">✏️</button> '; /* v1.8.315 */
           acts += '<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="agDelLabor(' + agIdq(l.id) + ')">🗑</button>';
           var pill = l.estado === 'ejecutada' ? '<span class="pill g">Ejecutada</span>' : l.estado === 'en_curso' ? '<span class="pill c179">⏳ ' + v179DiasTxt(l) + '</span>' : (venc ? '<span class="pill r">Vencida</span>' : '<span class="pill a">Planificada</span>');
           var ofs = offTxtSafe(l, c);
@@ -64451,16 +64452,21 @@ window.__TC_CFG = { app: "desktop", api: function () { return (typeof getApiUrl 
   /* v1.8.315: corregir solo las NOTAS de una labor agrícola (no toca stock, costos ni diésel) */
   window.e5mTxNotas = function (i) {
     var host = document.getElementById('tx-list'); var V = host && host._V; var x = V && V[i]; if (!x || !x.r) return;
+    window.e5mLaborNotas(x.r.id, (x.f || '') + ' · ' + (x.d || ''));
+  };
+  window.e5mLaborNotas = function (lid, titulo) {
+    var r0 = (db.agro_labores || []).find(function (r) { return r && String(r.id) === String(lid); }); if (!r0) return;
+    var x = { r: r0, f: r0.fecha || '', d: titulo || ((r0.tipo || '') + (r0.parcela_codigo ? ' · ' + r0.parcela_codigo : '')) };
     var m = document.getElementById('txn-modal');
     if (!m) { m = document.createElement('div'); m.id = 'txn-modal'; m.className = 'txa-modal'; m.innerHTML = '<div class="txa-box"><h3>✏️ Notas de la labor</h3><div class="s" id="txn-s"></div><textarea id="txn-txt" placeholder="Ej.: aplicación de barbecho"></textarea><div class="s" style="margin-top:6px">Solo cambia las notas. Stock, costos y diésel quedan igual.</div><div class="acts"><button class="btn" onclick="document.getElementById(\'txn-modal\').classList.remove(\'on\')">Cancelar</button><button class="btn btn-primary" id="txn-ok">Guardar notas</button></div></div>'; document.body.appendChild(m); m.addEventListener('click', function (e) { if (e.target === m) m.classList.remove('on'); }); }
-    document.getElementById('txn-s').textContent = (x.f || '') + ' · ' + (x.d || '');
+    document.getElementById('txn-s').textContent = titulo || ((x.f || '') + ' · ' + (x.d || ''));
     var ta = document.getElementById('txn-txt'); ta.value = x.r.notas || x.r.obs || '';
     document.getElementById('txn-ok').onclick = function () {
       var rec = (db.agro_labores || []).find(function (r) { return r && String(r.id) === String(x.r.id); }) || x.r;
       rec.notas = ta.value.trim(); rec.updated_at = new Date().toISOString();
       try { if (typeof window.agSaveDB === 'function') window.agSaveDB(); else if (typeof saveDB === 'function') saveDB(); } catch (e) {}
       m.classList.remove('on'); if (typeof toast === 'function') toast('Notas guardadas', 'success');
-      try { render(); } catch (e2) {}
+      try { if (document.getElementById('tx-list')) render(); } catch (e2) {} try { if (typeof window.agRenderAll === 'function') window.agRenderAll(); } catch (e3) {}
     };
     m.classList.add('on'); setTimeout(function () { ta.focus(); }, 50);
   };
