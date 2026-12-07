@@ -55072,7 +55072,7 @@ try {
           html += '<div class="v177-lb">' +
             '<div class="v177f"><b' + (venc ? ' style="color:var(--red,#f85149)"' : '') + '>' + ddmm(l.fecha) + '</b>' + (ofs ? '<span>' + ofs + '</span>' : '') + '</div>' +
             '<div class="v177-tico" style="background:' + tCol(l.tipo) + '22;border:1px solid ' + tCol(l.tipo) + '55">' + tIco(l.tipo) + '</div>' +
-            '<div class="v177m"><b>' + h.escA(tNombre(l)) + '</b><span class="v177s">' + h.escA(subLabor(l, d, h)) + '</span></div>' +
+            '<div class="v177m" style="cursor:pointer" title="Tocá para ver/editar las notas" onclick="e5mLaborNotas(' + agIdq(l.id) + ')"><b>' + h.escA(tNombre(l)) + (l.notas && l.tipo !== 'maquinaria' ? ' <span style="font-weight:500;font-size:11px;padding:1px 8px;border-radius:999px;background:rgba(210,153,34,.14);color:var(--amber2,#d29922)">📝 ' + h.escA(String(l.notas).slice(0, 40)) + '</span>' : '') + '</b><span class="v177s">' + h.escA(subLabor(l, d, h)) + '</span></div>' + /* v1.8.316: notas visibles + clic abre */
             '<div class="v177n">' + (l.estado === 'ejecutada' && cost.total ? 'Bs ' + h.fmtA(cost.total) : '—') + '</div>' +
             '<div style="min-width:92px;text-align:center">' + pill + '</div>' +
             '<div style="white-space:nowrap">' + acts + '</div></div>';
@@ -59557,12 +59557,13 @@ try {
     else if (l.estado === 'en_curso') ac = '<button class="btn btn-primary btn-sm" onclick="v179JornadaOpen(\'' + l.id + '\')">➕ Jornada</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="v179Cerrar(\'' + l.id + '\')" title="Cerrar">✔</button>';
     else if (faltanCostos(l)) ac = '<button class="btn btn-ghost btn-sm" onclick="agEjecutarLabor(' + H.agIdq(l.id) + ')">costos</button>';
+    ac += '<button class="btn btn-ghost btn-sm" title="Editar notas" onclick="e5mLaborNotas(' + H.agIdq(l.id) + ')">✏️</button>'; /* v1.8.316 */
     ac += '<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="agDelLabor(' + H.agIdq(l.id) + ')">🗑</button>';
     var o = offTxt(l, c), sb = sub(l, d, haLote);
     return '<div class="l220-r' + (venc ? ' venc urge' : '') + (l.estado === 'en_curso' ? ' urge' : '') + (l.estado === 'ejecutada' ? ' done' : '') + '">' +
       '<div class="f"><b>' + ddmm(l.fecha) + '</b>' + (o ? '<i>' + o + '</i>' : '') + '</div>' +
       '<div class="ic" style="background:' + tCol(l.tipo) + '22;border:1px solid ' + tCol(l.tipo) + '55">' + tIco(l.tipo) + '</div>' +
-      '<div class="m"><b>' + H2.escA(tNom(l)) + '</b>' + (sb ? '<span>' + H2.escA(sb) + '</span>' : '') + '</div>' +
+      '<div class="m" style="cursor:pointer" title="Tocá para ver/editar las notas" onclick="e5mLaborNotas(' + H.agIdq(l.id) + ')"><b>' + H2.escA(tNom(l)) + (l.notas && l.tipo !== 'maquinaria' ? ' <span style="display:inline;font-weight:500;font-size:11px;padding:1px 8px;border-radius:999px;background:rgba(210,153,34,.14);color:var(--amber2,#d29922)">📝 ' + H2.escA(String(l.notas).slice(0, 40)) + '</span>' : '') + '</b>' + (sb ? '<span>' + H2.escA(sb) + '</span>' : '') + '</div>' + /* v1.8.316 */
       '<div class="ha">' + haCel(l, haLote, H2) + '</div>' +
       '<div class="bs">' + (l.estado === 'ejecutada' && cost.total ? 'Bs ' + H2.fmtA(cost.total) : '') + '</div>' +
       '<div class="st">' + pill + '</div>' +
