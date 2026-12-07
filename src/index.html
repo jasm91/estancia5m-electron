@@ -790,7 +790,7 @@ function navIdleReset() {
      · sello de build en la card Informacion, al lado de la version
      · v175Diag() : mide el menu y dice si quedan opciones tapadas
    ═══════════════════════════════════════════════════════════════════════ */
-window.E5M_HTML_BUILD = '1.8.316';
+window.E5M_HTML_BUILD = '1.8.317';
 /* v1.8.313 — opciones por estancia (tenant_flags del server, las prenden los gerentes para el cliente que pidió un cambio). Uso: if (e5mFlag('nombre')) { … } */
 try { window.E5M_FLAGS = JSON.parse(localStorage.getItem('e5m_flags') || '{}') || {}; } catch (e) { window.E5M_FLAGS = {}; }
 window.e5mFlag = function (n) { var v = (window.E5M_FLAGS || {})[n]; return v === true || (v && typeof v === 'object' && v.on === true) || v === 'on'; };
@@ -64992,6 +64992,49 @@ window.__TC_CFG = { app: "desktop", api: function () { return (typeof getApiUrl 
     s.updated_at = new Date().toISOString();
     W.agSaveDB(); W.agCloseModal('ag-modal-servasig'); W.agRenderAll();
     W.agToast('Bs ' + W.fmtA(monto) + ' repartidos por ha: ' + rs.map(function (r) { return r.p.code + ' Bs ' + W.fmtA(r.monto); }).join(' · ') + ' — pendiente Bs ' + W.fmtA(W.agmServPendiente(s)), 'success');
+  };
+})();
+</script>
+<script id="maq-ha-trabajadas-v18317">
+/* v1.8.317 — Trabajo de maquinaria: HECTÁREAS TRABAJADAS (pedido Chaco Lejos 7-dic: «el lote tiene 63 ha y solo se rastrearon 27»).
+   Mismo modelo que las labores con insumos (1.8.312): la labor guarda ha = trabajadas y ha_lote = las del lote; el costo va al lote. */
+(function () {
+  var W = window;
+  function el(id) { return document.getElementById(id); }
+  function haLote() { try { var p = W.agById(W.agGetDB().parcelas, (el('agmq-lote') || {}).value); return p ? (Number(p.ha) || 0) : 0; } catch (e) { return 0; } }
+  function pintar(reset) {
+    var lw = el('agmq-lote-wrap'), sel = el('agmq-lote'); if (!sel) return;
+    var box = el('agmq-ha-box');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'agmq-ha-box';
+      box.style.cssText = 'display:flex;align-items:center;gap:12px;border:1px solid var(--bor,var(--border));border-radius:10px;padding:8px 12px;margin-top:8px';
+      box.innerHTML = '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px">Hectáreas trabajadas</div><div id="agmq-ha-sub" style="font-size:11.5px;color:var(--muted)"></div></div>' +
+        '<input class="form-input" id="agmq-ha" type="number" min="0" step="0.1" style="width:110px;text-align:right"><span style="font-size:12px;color:var(--muted)">ha</span>';
+      (lw || sel.parentNode).parentNode.insertBefore(box, (lw || sel.parentNode).nextSibling);
+      el('agmq-ha').addEventListener('input', function () { sub(); });
+      sel.addEventListener('change', function () { pintar(true); });
+    }
+    var L = haLote(); box.style.display = L > 0 ? 'flex' : 'none';
+    var i = el('agmq-ha'); if (reset || !(parseFloat(i.value) > 0)) i.value = L ? L : '';
+    sub();
+  }
+  function sub() {
+    var L = haLote(), v = parseFloat((el('agmq-ha') || {}).value) || 0, s = el('agmq-ha-sub'); if (!s) return;
+    s.innerHTML = v > 0 && Math.abs(v - L) > 0.005 && v < L ? '<b style="color:var(--amber2,#e3b341)">Parte del lote</b> — se trabajaron ' + W.fmtA(v, 1) + ' de ' + W.fmtA(L, 1) + ' ha; el costo se reparte en todo el lote.' : 'Todo el lote (' + W.fmtA(L, 1) + ' ha). Si se trabajó solo una parte, cambiá el número.';
+  }
+  var baseFill = W.agmLoteFill;
+  W.agmLoteFill = function (a, b) { var r = baseFill.apply(this, arguments); if (b === 'agmq-lote') try { pintar(true); } catch (e) {} return r; };
+  var baseSave = W.agmSaveTrabajo;
+  W.agmSaveTrabajo = function () {
+    var L = haLote(), v = parseFloat((el('agmq-ha') || {}).value) || 0;
+    if (L > 0 && v > L + 0.005) { W.agToast('Las hectáreas trabajadas (' + W.fmtA(v, 1) + ') no pueden ser más que las del lote (' + W.fmtA(L, 1) + ')', 'error'); return; }
+    var labs = W.agGetDB().labores, n0 = labs.length;
+    var r = baseSave.apply(this, arguments);
+    try {
+      var d = W.agGetDB(), l = d.labores[d.labores.length - 1];
+      if (d.labores.length > n0 && l && l.tipo === 'maquinaria' && L > 0 && v > 0 && Math.abs(v - L) > 0.005) { l.ha = v; l.ha_lote = L; l.updated_at = new Date().toISOString(); W.agSaveDB(); W.agRenderAll(); }
+    } catch (e) {}
+    return r;
   };
 })();
 </script>
